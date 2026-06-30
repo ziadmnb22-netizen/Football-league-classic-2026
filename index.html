@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>فوتبول ليج 2026 - موبايل</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #111;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+        #scoreBoard {
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 15px;
+            border-radius: 10px;
+            display: flex;
+            gap: 20px;
+        }
+        #gameCanvas {
+            background-color: #2e8b57;
+            border: 4px solid white;
+            border-radius: 5px;
+            max-width: 100%;
+            max-height: 60vh;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+        /* أزرار التحكم للموبايل */
+        #controls {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 600px;
+            padding: 15px;
+            position: absolute;
+            bottom: 10px;
+        }
+        .d-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 50px);
+            grid-template-rows: repeat(3, 50px);
+            gap: 5px;
+        }
+        .btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid white;
+            color: white;
+            border-radius: 50%;
+            font-weight: bold;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            active-background: rgba(255,255,255,0.5);
+        }
+        .btn:active {
+            background: rgba(255, 255, 255, 0.6);
+            color: black;
+        }
+        #btnUp { grid-column: 2; grid-row: 1; }
+        #btnLeft { grid-column: 1; grid-row: 2; }
+        #btnRight { grid-column: 3; grid-row: 2; }
+        #btnDown { grid-column: 2; grid-row: 3; }
+        
+        .action-btns {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #btnShoot {
+            width: 80px;
+            height: 80px;
+            background: #ff4500;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="scoreBoard">
+        <div>فريقك: <span id="playerScore">0</span></div>
+        <div>الخصم: <span id="aiScore">0</span></div>
+    </div>
+
+    <canvas id="gameCanvas" width="600" height="400"></canvas>
+
+    <!-- أزرار التحكم لشاشة اللمس -->
+    <div id="controls">
+        <div class="d-pad">
+            <div id="btnUp" class="btn">▲</div>
+            <div id="btnLeft" class="btn">◀</div>
+            <div id="btnRight" class="btn">▶</div>
+            <div id="btnDown" class="btn">▼</div>
+        </div>
+        <div class="action-btns">
+            <div id="btnShoot" class="btn">تسديد</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // إعدادات اللعبة عناصرها
+        let player = { x: 100, y: 200, radius: 15, color: "blue", speed: 4 };
+        let ai = { x: 500, y: 200, radius: 15, color: "red", speed: 2.5 };
+        let ball = { x: 300, y: 200, radius: 8, color: "white", vx: 0, vy: 0, speed: 5 };
+        
+        let pScore = 0;
+        let aiScore = 0;
+
+        // الاتجاهات الضغط على الأزرار
+        let keys = { up: false, down: false, left: false, right: false, shoot: false };
+
+        // ربط أزرار الشاشة باللمس
+        setupMobileButton("btnUp", "up");
+        setupMobileButton("btnDown", "down");
+        setupMobileButton("btnLeft", "left");
+        setupMobileButton("btnRight", "right");
+        setupMobileButton("btnShoot", "shoot");
+
+        function setupMobileButton(id, keyName) {
+            const btn = document.getElementById(id);
+            btn.addEventListener("touchstart", (e) => { e.preventDefault(); keys[keyName] = true; });
+            btn.addEventListener("touchend", (e) => { e.preventDefault(); keys[keyName] = false; });
+            // للكمبيوتر للتجربة أيضاً
+            btn.addEventListener("mousedown", () => keys[keyName] = true);
+            btn.addEventListener("mouseup", () => keys[keyName] = false);
+        }
+
+        // لوحة مفاتيح الكمبيوتر (اختياري للتجربة)
+        window.addEventListener("keydown", (e) => {
+            if(e.key === "ArrowUp") keys.up = true;
+            if(e.key === "ArrowDown") keys.down = true;
+            if(e.key === "ArrowLeft") keys.left = true;
+            if(e.key === "ArrowRight") keys.right = true;
+            if(e.key === "Space" || e.key === " ") keys.shoot = true;
+        });
+        window.addEventListener("keyup", (e) => {
+            if(e.key === "ArrowUp") keys.up = false;
+            if(e.key === "ArrowDown") keys.down = false;
+            if(e.key === "ArrowLeft") keys.left = false;
+            if(e.key === "ArrowRight") keys.right = false;
+            if(e.key === "Space" || e.key === " ") keys.shoot = false;
+        });
+
+        function resetField() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.vx = 0;
+            ball.vy = 0;
+            player.x = 100; player.y = 200;
+            ai.x = 500; ai.y = 200;
+        }
+
+        function update() {
+            // تحريك اللاعب بالزر
+            if (keys.up && player.y > player.radius) player.y -= player.speed;
+            if (keys.down && player.y < canvas.height - player.radius) player.y += player.speed;
+            if (keys.left && player.x > player.radius) player.x -= player.speed;
+            if (keys.right && player.x < canvas.width / 2) player.x += player.speed; // حد لاعبك نصف الملعب
+
+            // ذكاء اصطناعي بسيط للخصم (يتبع الكرة)
+            if (ball.x > canvas.width / 3) {
+                if (ai.y < ball.y && ai.y < canvas.height - ai.radius) ai.y += ai.speed;
+                if (ai.y > ball.y && ai.y > ai.radius) ai.y -= ai.speed;
+                if (ai.x < ball.x && ai.x < canvas.width - ai.radius) ai.x += ai.speed;
+                if (ai.x > ball.x && ai.x > canvas.width / 2) ai.x -= ai.speed;
+            }
+
+            // تحريك الكرة واحتكاكها بالملعب
+            ball.x += ball.vx;
+            ball.y += ball.vy;
+            ball.vx *= 0.98;
+            ball.vy *= 0.98;
+
+            // اصطدام الكرة باللاعب
+            let distToPlayer = Math.hypot(ball.x - player.x, ball.y - player.y);
+            if (distToPlayer < player.radius + ball.radius) {
+                let angle = Math.atan2(ball.y - player.y, ball.x - player.x);
+                let power = keys.shoot ? ball.speed * 2.5 : ball.speed;
+                ball.vx = Math.cos(angle) * power;
+                ball.vy = Math.sin(angle) * power;
+            }
+
+            // اصطدام الكرة بالخصم (الكمبيوتر)
+            let distToAI = Math.hypot(ball.x - ai.x, ball.y - ai.y);
+            if (distToAI < ai.radius + ball.radius) {
+                let angle = Math.atan2(ball.y - ai.y, ball.x - ai.x);
+                ball.vx = Math.cos(angle) * ball.speed;
+                ball.vy = Math.sin(angle) * ball.speed;
+            }
+
+            // جدران الملعب والارتداد
+            if (ball.y <= ball.radius || ball.y >= canvas.height - ball.radius) ball.vy *= -1;
+
+            // حساب الأهداف (المرمى)
+            if (ball.x <= ball.radius) {
+                if (ball.y > 150 && ball.y < 250) {
+                    aiScore++;
+                    document.getElementById("aiScore").innerText = aiScore;
+                    resetField();
+                } else {
+                    ball.vx *= -1;
+                }
+            }
+
+            if (ball.x >= canvas.width - ball.radius) {
+                if (ball.y > 150 && ball.y < 250) {
+                    pScore++;
+                    document.getElementById("playerScore").innerText = pScore;
+                    resetField();
+                } else {
+                    ball.vx *= -1;
+                }
+            }
+        }
+
+        function draw() {
+            // تنظيف الشاشة
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // خط منتصف الملعب
+            ctx.strokeStyle = "white";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+
+            // دائرة المنتصف
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, canvas.height / 2, 50, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // المرمى الأيمن والأيسر باللون الأبيض
+            ctx.fillStyle = "white";
+            ctx.fillRect(0, 150, 5, 100);
+            ctx.fillRect(canvas.width - 5, 150, 5, 100);
+
+            // رسم اللاعب
+            ctx.fillStyle = player.color;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // رسم الخصم
+            ctx.fillStyle = ai.color;
+            ctx.beginPath();
+            ctx.arc(ai.x, ai.y, ai.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // رسم الكرة
+            ctx.fillStyle = ball.color;
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        gameLoop();
+    </script>
+</body>
+  </html>
+  
